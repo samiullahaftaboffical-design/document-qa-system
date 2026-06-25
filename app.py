@@ -15,12 +15,14 @@ from engine import (
 app = Flask(__name__)
 
 app.secret_key = os.environ.get("SECRET_KEY", os.urandom(24))
-app.config['SESSION_COOKIE_SECURE'] = True   
-app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = True          
+app.config['SESSION_COOKIE_HTTPONLY'] = True        
+app.config['SESSION_COOKIE_SAMESITE'] = 'None'      
+
 
 user_data = {}
 
-# ---- HTML template (single PDF, simplified UI) ----
+
 HTML_TEMPLATE = """
 <!DOCTYPE html>
 <html lang="en">
@@ -155,17 +157,21 @@ HTML_TEMPLATE = """
 """
 
 
-
 @app.route("/", methods=["GET"])
 def home():
     user_id = session.get("user_id")
     doc_ready = user_id in user_data
     current_filename = ""
     current_chunk_count = 0
+
+    print(f"DEBUG home: session = {dict(session)}")
+    print(f"DEBUG home: user_data keys = {list(user_data.keys())}")
+
     if doc_ready:
         data = user_data[user_id]
         current_filename = data["filename"]
         current_chunk_count = len(data["chunks"])
+
     return render_template_string(
         HTML_TEMPLATE,
         document_ready=doc_ready,
@@ -189,6 +195,10 @@ def upload():
         session["user_id"] = str(uuid.uuid4())
     user_id = session["user_id"]
 
+  
+    print(f"DEBUG upload: user_id = {user_id}")
+    print(f"DEBUG upload: session = {dict(session)}")
+
     temp_dir = tempfile.mkdtemp()
     pdf_path = os.path.join(temp_dir, "upload.pdf")
     file.save(pdf_path)
@@ -200,12 +210,14 @@ def upload():
             return redirect(url_for("home", error="No extractable text found in the PDF."))
         new_chunks, new_embeddings = embed_chunks(new_chunks)
 
-        
         user_data[user_id] = {
             "filename": file.filename,
             "chunks": new_chunks,
             "embeddings": new_embeddings
         }
+
+      
+        print(f"DEBUG upload: user_data keys = {list(user_data.keys())}")
 
         total_chunks = len(new_chunks)
     except Exception as e:
