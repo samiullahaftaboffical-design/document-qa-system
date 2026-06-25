@@ -1,5 +1,3 @@
-# app.py - Flask web server (single PDF version)
-
 import os
 import uuid
 import tempfile
@@ -15,9 +13,11 @@ from engine import (
 )
 
 app = Flask(__name__)
-app.secret_key = "replace-with-a-random-secret-string"
 
-# In-memory storage: one entry per user, only ONE PDF at a time
+app.secret_key = os.environ.get("SECRET_KEY", os.urandom(24))
+app.config['SESSION_COOKIE_SECURE'] = True   
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
 user_data = {}
 
 # ---- HTML template (single PDF, simplified UI) ----
@@ -154,7 +154,7 @@ HTML_TEMPLATE = """
 </html>
 """
 
-# ---- Routes ----
+
 
 @app.route("/", methods=["GET"])
 def home():
@@ -200,7 +200,7 @@ def upload():
             return redirect(url_for("home", error="No extractable text found in the PDF."))
         new_chunks, new_embeddings = embed_chunks(new_chunks)
 
-        # Single PDF logic: each upload completely replaces the previous document
+        
         user_data[user_id] = {
             "filename": file.filename,
             "chunks": new_chunks,
